@@ -1,0 +1,67 @@
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include "DHT.h"
+
+// WiFi
+const char* ssid = "Asterias_Tech";
+const char* password = "Asterias.STEAM";
+
+// Firebase URL
+String firebaseURL = "https://iot-esp-32-62fe0-default-rtdb.firebaseio.com/sensor.json";
+
+// DHT
+#define DHTPIN 26
+#define DHTTYPE DHT11
+DHT dht(DHTPIN, DHTTYPE);
+
+void setup() {
+  Serial.begin(115200);
+
+  WiFi.begin(ssid, password);
+  Serial.print("WiFi qoşulur...");
+  
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println("\nWiFi OK");
+
+  dht.begin();
+}
+
+void loop() {
+
+  float temp = dht.readTemperature();
+  float hum = dht.readHumidity();
+
+  if (isnan(temp) || isnan(hum)) {
+    Serial.println("Sensor error!");
+    delay(2000);
+    return;
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+
+    HTTPClient http;
+
+    http.begin(firebaseURL);
+    http.addHeader("Content-Type", "application/json");
+
+    String json = "{\"temperature\":" + String(temp) + ",\"humidity\":" + String(hum) + "}";
+
+    int httpResponseCode = http.PUT(json);
+
+    if (httpResponseCode > 0) {
+      Serial.println("Firebase OK");
+      Serial.println(json);
+    } else {
+      Serial.print("Error: ");
+      Serial.println(httpResponseCode);
+    }
+
+    http.end();
+  }
+
+  delay(3000);
+}
